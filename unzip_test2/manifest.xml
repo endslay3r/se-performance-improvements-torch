@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<PluginManifest xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Name>PerformanceImprovements</Name>
+  <Guid>a1b2c3d4-e5f6-7890-abcd-ef1234567890</Guid>
+  <Repository>PerformanceImprovements</Repository>
+  <Version>v1.16.1.0</Version>
+</PluginManifest>
