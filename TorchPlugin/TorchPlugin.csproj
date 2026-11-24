@@ -8,8 +8,8 @@
     <LangVersion>13</LangVersion>
     <UseWPF>true</UseWPF>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <AssemblyVersion>1.16.1</AssemblyVersion>
-    <FileVersion>1.16.1</FileVersion>
+    <AssemblyVersion>1.16.2</AssemblyVersion>
+    <FileVersion>1.16.2</FileVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
