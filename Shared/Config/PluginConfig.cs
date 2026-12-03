@@ -57,6 +57,37 @@ namespace Shared.Config
         private bool fixProjection = true;
         //BOOL_OPTION private bool optionName = true;
 
+        // ---- New in 1.16.6+ ----
+        private bool separateStuckGrids = false;
+        private bool pushGridsOutOfVoxels = false;
+        private bool removeBuriedGrids = false;
+        private int buriedGridSweepMinutes = 5;
+        private bool calmConnectedShips = false;
+        private HavokThreadCountMode havokThreadCountMode = HavokThreadCountMode.Game;
+        private int havokThreadCount = HavokThreads.Auto;
+        private float scriptRunLimitMs = 3000f;
+        private float scriptSoftLimitMs = 10f;
+        private float scriptFrameBudgetMs = 10f;
+        private int scriptThreadCount = 1;
+        private bool compileOnWorkerThreads = true;
+        private int maxConcurrentCompilations = 2;
+        private ScriptPlayerQuotaMode scriptPlayerQuota = ScriptPlayerQuotaMode.Off;
+        private float scriptPlayerHardLimitMs = 10f;
+        private float scriptPlayerSoftLimitMs = 10f;
+        private bool scriptPlayerQuotaExemptAdmins = false;
+        private bool scriptOffMainSprites = false;
+        private bool scriptOffMainAccess = false;
+        private bool scriptOffMainTerminal = false;
+        private bool scriptOffMainDetailedInfo = false;
+        private bool scriptOffMainIgc = false;
+        private bool scriptOffMainGravity = false;
+        private bool scriptOffMainSensing = false;
+        private bool scriptOffMainTransfers = false;
+        private bool scriptOffMainTryRun = false;
+        private bool scriptOffMainInventory = false;
+        private bool scriptLogThreadDecisions = false;
+        private bool collectStatistics = true;
+
         public bool Enabled
         {
             get => enabled;
@@ -221,6 +252,180 @@ namespace Shared.Config
         }
 
         BOOL_OPTION*/
+
+        public bool SeparateStuckGrids
+        {
+            get => separateStuckGrids;
+            set => SetValue(ref separateStuckGrids, value);
+        }
+
+        public bool PushGridsOutOfVoxels
+        {
+            get => pushGridsOutOfVoxels;
+            set => SetValue(ref pushGridsOutOfVoxels, value);
+        }
+
+        public bool RemoveBuriedGrids
+        {
+            get => removeBuriedGrids;
+            set => SetValue(ref removeBuriedGrids, value);
+        }
+
+        public int BuriedGridSweepMinutes
+        {
+            get => buriedGridSweepMinutes;
+            set => SetValue(ref buriedGridSweepMinutes, value);
+        }
+
+        public bool CalmConnectedShips
+        {
+            get => calmConnectedShips;
+            set => SetValue(ref calmConnectedShips, value);
+        }
+
+        public HavokThreadCountMode HavokThreadCountMode
+        {
+            get => havokThreadCountMode;
+            set => SetValue(ref havokThreadCountMode, value);
+        }
+
+        public int HavokThreadCount
+        {
+            get => havokThreadCount;
+            set => SetValue(ref havokThreadCount, value);
+        }
+
+        public float ScriptRunLimitMs
+        {
+            get => scriptRunLimitMs;
+            set => SetValue(ref scriptRunLimitMs, value);
+        }
+
+        public float ScriptSoftLimitMs
+        {
+            get => scriptSoftLimitMs;
+            set => SetValue(ref scriptSoftLimitMs, value);
+        }
+
+        public float ScriptFrameBudgetMs
+        {
+            get => scriptFrameBudgetMs;
+            set => SetValue(ref scriptFrameBudgetMs, value);
+        }
+
+        public int ScriptThreadCount
+        {
+            get => scriptThreadCount;
+            set => SetValue(ref scriptThreadCount, value);
+        }
+
+        public bool CompileOnWorkerThreads
+        {
+            get => compileOnWorkerThreads;
+            set => SetValue(ref compileOnWorkerThreads, value);
+        }
+
+        public int MaxConcurrentCompilations
+        {
+            get => maxConcurrentCompilations;
+            set => SetValue(ref maxConcurrentCompilations, value);
+        }
+
+        public ScriptPlayerQuotaMode ScriptPlayerQuota
+        {
+            get => scriptPlayerQuota;
+            set => SetValue(ref scriptPlayerQuota, value);
+        }
+
+        public float ScriptPlayerHardLimitMs
+        {
+            get => scriptPlayerHardLimitMs;
+            set => SetValue(ref scriptPlayerHardLimitMs, value);
+        }
+
+        public float ScriptPlayerSoftLimitMs
+        {
+            get => scriptPlayerSoftLimitMs;
+            set => SetValue(ref scriptPlayerSoftLimitMs, value);
+        }
+
+        public bool ScriptPlayerQuotaExemptAdmins
+        {
+            get => scriptPlayerQuotaExemptAdmins;
+            set => SetValue(ref scriptPlayerQuotaExemptAdmins, value);
+        }
+
+        public bool ScriptOffMainSprites
+        {
+            get => scriptOffMainSprites;
+            set => SetValue(ref scriptOffMainSprites, value);
+        }
+
+        public bool ScriptOffMainAccess
+        {
+            get => scriptOffMainAccess;
+            set => SetValue(ref scriptOffMainAccess, value);
+        }
+
+        public bool ScriptOffMainTerminal
+        {
+            get => scriptOffMainTerminal;
+            set => SetValue(ref scriptOffMainTerminal, value);
+        }
+
+        public bool ScriptOffMainDetailedInfo
+        {
+            get => scriptOffMainDetailedInfo;
+            set => SetValue(ref scriptOffMainDetailedInfo, value);
+        }
+
+        public bool ScriptOffMainIgc
+        {
+            get => scriptOffMainIgc;
+            set => SetValue(ref scriptOffMainIgc, value);
+        }
+
+        public bool ScriptOffMainGravity
+        {
+            get => scriptOffMainGravity;
+            set => SetValue(ref scriptOffMainGravity, value);
+        }
+
+        public bool ScriptOffMainSensing
+        {
+            get => scriptOffMainSensing;
+            set => SetValue(ref scriptOffMainSensing, value);
+        }
+
+        public bool ScriptOffMainTransfers
+        {
+            get => scriptOffMainTransfers;
+            set => SetValue(ref scriptOffMainTransfers, value);
+        }
+
+        public bool ScriptOffMainTryRun
+        {
+            get => scriptOffMainTryRun;
+            set => SetValue(ref scriptOffMainTryRun, value);
+        }
+
+        public bool ScriptOffMainInventory
+        {
+            get => scriptOffMainInventory;
+            set => SetValue(ref scriptOffMainInventory, value);
+        }
+
+        public bool ScriptLogThreadDecisions
+        {
+            get => scriptLogThreadDecisions;
+            set => SetValue(ref scriptLogThreadDecisions, value);
+        }
+
+        public bool CollectStatistics
+        {
+            get => collectStatistics;
+            set => SetValue(ref collectStatistics, value);
+        }
     }
 }
 
