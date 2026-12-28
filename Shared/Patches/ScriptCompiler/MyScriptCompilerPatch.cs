@@ -8,15 +8,12 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using HarmonyLib;
 using Shared.Config;
 using Shared.Logging;
 using Shared.Plugin;
 using Shared.Tools;
-using VRage.Collections;
 using VRage.Scripting;
 
 namespace Shared.Patches
@@ -26,41 +23,50 @@ namespace Shared.Patches
     [SuppressMessage("ReSharper", "InconsistentNaming")]
     public static class MyScriptCompilerPatch
     {
-        private static readonly FieldInfo ConditionalCompilationSymbolsField = AccessTools.DeclaredField(typeof(MyScriptCompiler), "m_conditionalCompilationSymbols"); 
-        
-        private static readonly MethodInfo RecallFromCacheInfo = AccessTools.DeclaredMethod(typeof(MyScriptCompilerPatch), nameof(RecallFromCache));
-        private static readonly MethodInfo StoreIntoCacheInfo = AccessTools.DeclaredMethod(typeof(MyScriptCompilerPatch), nameof(StoreIntoCache));
+        private static readonly MethodInfo RecallFromCacheInfo = AccessTools.DeclaredMethod(
+            typeof(MyScriptCompilerPatch),
+            nameof(RecallFromCache)
+        );
+        private static readonly MethodInfo StoreIntoCacheInfo = AccessTools.DeclaredMethod(
+            typeof(MyScriptCompilerPatch),
+            nameof(StoreIntoCache)
+        );
 
-        private static string InGameScriptCacheDir => inGameScriptCacheDir ?? (inGameScriptCacheDir = Path.Combine(Common.CacheDir, "CompiledInGameScripts"));
-        private static string inGameScriptCacheDir;
-
-        private static string ModScriptCacheDir => modScriptCacheDir ?? (modScriptCacheDir = Path.Combine(Common.CacheDir, "CompiledMods"));
-        private static string modScriptCacheDir;
+        private static string InGameScriptCacheDir;
+        private static string ModScriptCacheDir;
 
         private static IPluginConfig Config => Common.Config;
         private static IPluginLogger Log => Common.Logger;
 
         public static void Configure()
         {
-            if (ConditionalCompilationSymbolsField == null ||
-                RecallFromCacheInfo == null ||
-                StoreIntoCacheInfo == null)
+            if (RecallFromCacheInfo == null || StoreIntoCacheInfo == null)
             {
                 throw new Exception("MyScriptCompilerPatch: Reflection error");
             }
-                
-            Directory.CreateDirectory(InGameScriptCacheDir);
-            Directory.CreateDirectory(ModScriptCacheDir);
+
+            InGameScriptCacheDir = PerformanceStorage.OpenCache(
+                Common.CompilationCacheDir,
+                "CompiledInGameScripts"
+            );
+            ModScriptCacheDir = PerformanceStorage.OpenCache(
+                Common.CompilationCacheDir,
+                "CompiledMods"
+            );
         }
 
         // ReSharper disable once UnusedMember.Local
         private static MethodInfo TargetMethod()
         {
-            var ntl = typeof(MyScriptCompiler).GetNestedTypes(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            var ntl = typeof(MyScriptCompiler).GetNestedTypes(
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+            );
             var nt = ntl.First(st => st.Name.Contains("<Compile>"));
             var m = AccessTools.DeclaredMethod(nt, "MoveNext");
-            if(m == null)
-                throw new Exception("Could not find MoveNext method used in an iteration inside MyScriptCompiler.Compile");
+            if (m == null)
+                throw new Exception(
+                    "Could not find MoveNext method used in an iteration inside MyScriptCompiler.Compile"
+                );
             return m;
         }
 
@@ -70,7 +76,9 @@ namespace Shared.Patches
         [HarmonyTranspiler]
         // FIXME: Make EnsureCode to work with patches using TargetMethod(s)
         // [EnsureCode("")]
-        private static IEnumerable<CodeInstruction> CompileTranspiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> CompileTranspiler(
+            IEnumerable<CodeInstruction> instructions
+        )
         {
             // See MyScriptCompiler.Compile.il
             var il = instructions.ToList();
@@ -82,9 +90,16 @@ namespace Shared.Patches
             var assemblyStream = il.GetField(fi => fi.Name.Contains("assemblyStream"));
             var scripts = il.GetField(fi => fi.Name.Contains("scripts"));
 
-            var exit = il.FindLast(i => i.opcode == OpCodes.Ldarg_0 && i.labels.Count > 0).labels[0];
+            var exit = il.FindLast(i => i.opcode == OpCodes.Ldarg_0 && i.labels.Count > 0).labels[
+                0
+            ];
 
-            var j = il.FindIndex(i => i.opcode == OpCodes.Ldfld && i.operand is FieldInfo fi && fi.Name.Contains("loadPDBs")) - 1;
+            var j =
+                il.FindIndex(i =>
+                    i.opcode == OpCodes.Ldfld
+                    && i.operand is FieldInfo fi
+                    && fi.Name.Contains("loadPDBs")
+                ) - 1;
             Debug.Assert(il[j].opcode == OpCodes.Ldarg_0);
             il.Insert(j++, new CodeInstruction(OpCodes.Ldloc_1));
             il.Insert(j++, new CodeInstruction(OpCodes.Ldarg_0));
@@ -123,10 +138,16 @@ namespace Shared.Patches
             }
 
             public IEnumerator<Script> GetEnumerator() => Scripts.GetEnumerator();
+
             IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
-        private static Assembly RecallFromCache(MyScriptCompiler myScriptCompiler, MyApiTarget target, ref IEnumerable<Script> scripts, string friendlyName)
+        private static Assembly RecallFromCache(
+            MyScriptCompiler myScriptCompiler,
+            MyApiTarget target,
+            ref IEnumerable<Script> scripts,
+            string friendlyName
+        )
         {
             var scriptList = new ScriptList(scripts);
             scripts = scriptList;
@@ -168,23 +189,36 @@ namespace Shared.Patches
 #endif
                     return assembly;
                 }
+                catch (FileNotFoundException)
+                {
+                    // Another node expired the entry after the existence check.
+                    return null;
+                }
                 catch (IOException)
                 {
-                    // All I/O errors are retried for 1 second
+                    // Other I/O errors are retried for 1 second
                     // This exception can happen on trying to compile the same script multiple times concurrently:
                     // HResult = -2147024864
                     // Message = "The process cannot access the file 'C:\Torch\Instance\PerformanceImprovements\Cache\CompiledInGameScripts\9daecd2c41d387772f8edcc792da89a6b776ec2e.cache' because it is being used by another process."
                 }
                 catch (Exception e1)
                 {
-                    Log.Error(e1, "Error loading compiled script assembly from cache file: {0}", cachePath);
+                    Log.Error(
+                        e1,
+                        "Error loading compiled script assembly from cache file: {0}",
+                        cachePath
+                    );
                     try
                     {
                         File.Move(cachePath, cachePath + ".broken");
                     }
                     catch (Exception e2)
                     {
-                        Log.Error(e2, "Error renaming broken compiled script assembly cache file: {0}", cachePath);
+                        Log.Error(
+                            e2,
+                            "Error renaming broken compiled script assembly cache file: {0}",
+                            cachePath
+                        );
                     }
 
                     break;
@@ -197,7 +231,12 @@ namespace Shared.Patches
             return null;
         }
 
-        private static void StoreIntoCache(MyScriptCompiler myScriptCompiler, MyApiTarget target, IEnumerable<Script> scripts, MemoryStream assemblyStream)
+        private static void StoreIntoCache(
+            MyScriptCompiler myScriptCompiler,
+            MyApiTarget target,
+            IEnumerable<Script> scripts,
+            MemoryStream assemblyStream
+        )
         {
             var scriptList = (ScriptList)scripts;
             if (!GetCachePath(myScriptCompiler, target, scriptList.Scripts, out var cachePath))
@@ -208,12 +247,37 @@ namespace Shared.Patches
 #endif
             try
             {
-                using (var fileStream = File.OpenWrite(cachePath))
-                    assemblyStream.CopyTo(fileStream);
+                // Write a temp file and move it into place, so a crash mid-write or a
+                // concurrent compile of the same script never leaves a partial cache file
+                var tempPath = $"{cachePath}.{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    using (var fileStream = File.Create(tempPath))
+                        assemblyStream.CopyTo(fileStream);
+
+                    // Same key means same assembly, so a file stored meanwhile by a concurrent compile is kept
+                    try
+                    {
+                        File.Move(tempPath, cachePath);
+                    }
+                    catch (IOException) when (File.Exists(cachePath))
+                    {
+                        // Another compiler stored the same key first.
+                    }
+                }
+                finally
+                {
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
             }
             catch (IOException e)
             {
-                Log.Warning("Failed to write compiled script assembly cache file: {0}; Error: {1}", cachePath, e.ToString());
+                Log.Warning(
+                    "Failed to write compiled script assembly cache file: {0}; Error: {1}",
+                    cachePath,
+                    e.ToString()
+                );
             }
             catch (Exception e)
             {
@@ -225,12 +289,19 @@ namespace Shared.Patches
             }
         }
 
-        private static bool GetCachePath(MyScriptCompiler myScriptCompiler, MyApiTarget target, IEnumerable<Script> scripts, out string cachePath)
+        private static bool GetCachePath(
+            MyScriptCompiler myScriptCompiler,
+            MyApiTarget target,
+            IEnumerable<Script> scripts,
+            out string cachePath
+        )
         {
-            if (!Config.Enabled ||
-                target == MyApiTarget.None ||
-                target == MyApiTarget.Mod && !Config.CacheMods ||
-                target == MyApiTarget.Ingame && !Config.CacheScripts)
+            if (
+                !Config.Enabled
+                || target == MyApiTarget.None
+                || target == MyApiTarget.Mod && !Config.CacheMods
+                || target == MyApiTarget.Ingame && !Config.CacheScripts
+            )
             {
                 cachePath = null;
                 return false;
@@ -244,46 +315,53 @@ namespace Shared.Patches
             return true;
         }
 
-        private static void XorHashIntoAccumulator(byte[] accumulator, byte[] hash)
+        private static string GetScriptsHash(
+            MyScriptCompiler myScriptCompiler,
+            IEnumerable<Script> scripts
+        )
         {
-            for (var i = 0; i < accumulator.Length; i++)
-                accumulator[i] ^= hash[i];
+            return ScriptCacheKey.Compute(GetCacheKeyParts(myScriptCompiler, scripts));
         }
 
-        private static string GetScriptsHash(MyScriptCompiler myScriptCompiler, IEnumerable<Script> scripts)
+        private static IEnumerable<string> GetCacheKeyParts(
+            MyScriptCompiler myScriptCompiler,
+            IEnumerable<Script> scripts
+        )
         {
-            const int size = 20;
-            var hash = new byte[size];
+            // Include the code of the loaded mod rewriting plugins (currently the implicitly
+            // loaded compat ones), so changing any of them invalidates the cached assemblies
+            var modRewriterVersionsHash = ModRewriterVersions.Hash;
+            yield return modRewriterVersionsHash == null
+                ? ""
+                : BitConverter.ToString(modRewriterVersionsHash);
 
-            using (var sha1 = SHA1.Create())
+            // Include .NET version in the hash to prevent loading assemblies compiled on different .NET versions
+            yield return RuntimeInformation.FrameworkDescription;
+
+            // Include the game's build version (the client build version on the client,
+            // the server build version on the dedicated server) to prevent loading assemblies
+            // compiled against a different game build after the game has been updated
+            yield return Common.GameVersion;
+
+            // The symbols are a set, sort them for a stable order
+            var symbols =
+                myScriptCompiler
+                    .m_conditionalCompilationSymbols?.OrderBy(
+                        symbol => symbol,
+                        StringComparer.Ordinal
+                    )
+                    .ToList()
+                ?? new List<string>();
+            yield return symbols.Count.ToString();
+            foreach (var symbol in symbols)
+                yield return symbol;
+
+            // Scripts in compilation order, each with its file name
+            foreach (var script in scripts)
             {
-                // Include .NET version in the hash to prevent loading assemblies compiled on different .NET versions
-                var frameworkVersion = RuntimeInformation.FrameworkDescription;
-                var result = sha1.ComputeHash(Encoding.UTF8.GetBytes(frameworkVersion));
-                XorHashIntoAccumulator(hash, result);
-                
-                var conditionalCompilationSymbols = (HashSet<string>)ConditionalCompilationSymbolsField.GetValue(myScriptCompiler); 
-                if (conditionalCompilationSymbols != null)
-                {
-                    foreach (var symbol in conditionalCompilationSymbols)
-                    {
-                        result = sha1.ComputeHash(Encoding.UTF8.GetBytes(symbol));
-                        XorHashIntoAccumulator(hash, result);
-                    }
-                }
-
-                foreach (var script in scripts)
-                {
-                    result = sha1.ComputeHash(Encoding.UTF8.GetBytes(script.Code));
-                    XorHashIntoAccumulator(hash, result);
-                }
+                yield return script.Name;
+                yield return script.Code;
             }
-
-            var hexHash = new StringBuilder();
-            for (var i = 0; i < size; i++)
-                hexHash.Append(hash[i].ToString("x2"));
-
-            return hexHash.ToString();
         }
     }
 }

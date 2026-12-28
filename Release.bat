@@ -1,55 +1,40 @@
 @echo off
 if [%1]==[] goto usage
 
-SET name=PerformanceImprovements
+SET name=PerformanceImprovementsTorch
 SET version=%~1
-SET p7z="C:\Program Files\7-Zip\7z.exe"
 
-SET harmony_dll=Torch\Plugins\%name%\0Harmony.dll
-SET unsafe_dll=Torch\Plugins\%name%\System.Runtime.CompilerServices.Unsafe.dll
-
-SET client_bin=%AppData%\Pulsar\Legacy\Local\%name%.dll
-SET ds_bin=Torch\DedicatedServer64\Plugins\%name%.dll
 SET torch_dir=Torch\Plugins\%name%
-
-SET client_pkg=%name%-Client-%version%
-SET ds_pkg=%name%-DedicatedServer-%version%
 SET torch_pkg=%name%-Torch-%version%
 
-mkdir "%client_pkg%"
-mkdir "%ds_pkg%"
+if exist "%torch_pkg%" rd /s /q "%torch_pkg%"
 mkdir "%torch_pkg%"
 
-copy /y "%harmony_dll%" "%client_pkg%\"
-copy /y "%client_bin%" "%client_pkg%\"
-copy /y "%unsafe_dll%" "%client_pkg%\"
+copy /y "%torch_dir%\0Harmony.dll" "%torch_pkg%\" >NUL
+copy /y "%torch_dir%\Mono.Cecil.dll" "%torch_pkg%\" >NUL
+copy /y "%torch_dir%\SixLabors.ImageSharp.dll" "%torch_pkg%\" >NUL
+copy /y "%torch_dir%\System.Runtime.CompilerServices.Unsafe.dll" "%torch_pkg%\" >NUL
+copy /y "%torch_dir%\%name%.dll" "%torch_pkg%\" >NUL
+copy /y "%torch_dir%\manifest.xml" "%torch_pkg%\" >NUL
 
-copy /y "%harmony_dll%" "%ds_pkg%\"
-copy /y "%ds_bin%" "%ds_pkg%\"
-copy /y "%unsafe_dll%" "%ds_pkg%\"
+if exist "%name%-Torch-%version%.zip" del /q "%name%-Torch-%version%.zip"
+if exist "%name%.zip" del /q "%name%.zip"
 
-copy /y "%harmony_dll%" "%torch_pkg%\"
-copy /y "%torch_dir%\%name%.dll" "%torch_pkg%\"
-copy /y "%torch_dir%\manifest.xml" "%torch_pkg%\"
-copy /y "%unsafe_dll%" "%torch_pkg%\"
+where 7z >NUL 2>&1
+if %ERRORLEVEL% EQU 0 (
+    7z a -tzip "%name%-Torch-%version%.zip" "%torch_pkg%" >NUL
+    copy /y "%name%-Torch-%version%.zip" "%name%.zip" >NUL
+) else if exist "C:\Program Files\7-Zip\7z.exe" (
+    "C:\Program Files\7-Zip\7z.exe" a -tzip "%name%-Torch-%version%.zip" "%torch_pkg%" >NUL
+    copy /y "%name%-Torch-%version%.zip" "%name%.zip" >NUL
+) else (
+    powershell -NoProfile -Command "Compress-Archive -Path '%torch_pkg%\*' -DestinationPath '%name%-Torch-%version%.zip' -Force; Copy-Item '%name%-Torch-%version%.zip' '%name%.zip' -Force"
+)
 
-%p7z% a -tzip %name%-Client-%version%.zip "%client_pkg%"
-%p7z% a -tzip %name%-DedicatedServer-%version%.zip "%ds_pkg%"
-%p7z% a -tzip %name%-Torch-%version%.zip "%torch_pkg%"
-
-cd "%torch_pkg%"
-%p7z% a -tzip ..\%name%.zip *.*
-cd ..
-
-rd /s /q "%client_pkg%"
-rd /s /q "%ds_pkg%"
 rd /s /q "%torch_pkg%"
 
-echo Done
+echo Created %name%-Torch-%version%.zip and %name%.zip successfully.
 goto :eof
 
 :usage
 @echo Usage: %0 VERSION
-
-:eof
-cd ..

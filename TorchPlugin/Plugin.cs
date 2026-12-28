@@ -2,7 +2,6 @@
 
 using System;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Windows.Controls;
 using HarmonyLib;
@@ -17,15 +16,17 @@ using Torch.API.Managers;
 using Torch.API.Plugins;
 using Torch.API.Session;
 using Torch.Session;
+using TorchPlugin.Patches;
+using TorchPlugin.Physics;
 using VRage;
-using VRage.Utils;
+using VRage.Game;
 
 namespace TorchPlugin
 {
     // ReSharper disable once ClassNeverInstantiated.Global
     public class Plugin : TorchPluginBase, IWpfPlugin, ICommonPlugin
     {
-        public const string PluginName = "PerformanceImprovements";
+        public const string PluginName = "PerformanceImprovementsTorch";
         public static Plugin Instance { get; private set; }
 
         public long Tick { get; private set; }
@@ -42,9 +43,11 @@ namespace TorchPlugin
         private ConfigView control;
 
         private TorchSessionManager sessionManager;
+        private readonly HavokAffinity affinity = new HavokAffinity(Logger);
 
         private bool initialized;
         private bool failed;
+        private bool forcedSleepFailed;
 
         // ReSharper disable once UnusedMember.Local
         private readonly Commands commands = new Commands();
@@ -63,10 +66,6 @@ namespace TorchPlugin
 
             Log.Info("Init");
 
-            // Uncomment this line if you have problems with the priority scheduler introduced in 1.203.022,
-            // this will disable the new scheduler and use the old algorithm without priorities.
-            // PrioritizedScheduler.EnableSignalsForWorkCounter = false;
-
 #if DEBUG
             Log.Debug($"OptimalHavokThreadCount = {MyVRage.Platform.System.OptimalHavokThreadCount ?? -1}");
 #endif
@@ -74,22 +73,55 @@ namespace TorchPlugin
             var configPath = Path.Combine(StoragePath, ConfigFileName);
             config = PersistentConfig<PluginConfig>.Load(Log, configPath);
 
-            var gameVersionNumber = MyPerGameSettings.BasicGameInfo.GameVersion ?? 0;
-            var gameVersion = new StringBuilder(MyBuildNumbers.ConvertBuildNumberFromIntToString(gameVersionNumber)).ToString();
-            Common.SetPlugin(this, gameVersion, StoragePath);
+            Common.SetPlugin(this, GetGameVersion(), StoragePath);
 
 #if USE_HARMONY
-            if (!PatchHelpers.HarmonyPatchAll(Log, new Harmony(Name)))
+            _ = typeof(VRage.Scripting.MyScriptCompiler);
+
+            var harmony = new Harmony(Name);
+            PatchHelpers.HarmonyPatchCategory(Log, harmony, PatchHelpers.EarlyCategory);
+
+            if (!PatchHelpers.HarmonyPatchUncategorized(Log, harmony))
+            {
+                failed = true;
+                return;
+            }
+
+            FactionTagPatch.InstallExistingDefinitions();
+
+            if (!PatchHelpers.HarmonyPatchCategory(Log, harmony, PatchHelpers.LateCategory))
             {
                 failed = true;
                 return;
             }
 #endif
 
-            sessionManager = (TorchSessionManager) torch.Managers.GetManager(typeof(TorchSessionManager));
+            sessionManager = (TorchSessionManager)torch.Managers.GetManager(typeof(TorchSessionManager));
             sessionManager.SessionStateChanged += SessionStateChanged;
 
             initialized = true;
+        }
+
+        private static string GetGameVersion()
+        {
+            try
+            {
+                var version = MyFinalBuildConstants.APP_VERSION_STRING_DOTS?.ToString();
+                if (!string.IsNullOrEmpty(version))
+                {
+                    var serverBuildNumber = MyPerGameSettings.BasicGameInfo.ServerBuildNumber.GetValueOrDefault();
+                    return $"{version} b{serverBuildNumber}";
+                }
+            }
+            catch
+            {
+                // MyFinalBuildConstants.APP_VERSION may not be initialized yet during Torch Plugin.Init
+            }
+
+            var gameVersionNumber = MyPerGameSettings.BasicGameInfo.GameVersion ?? 0;
+            var fallback = VRage.Utils.MyBuildNumbers.ConvertBuildNumberFromIntToString(gameVersionNumber);
+            var buildNumber = MyPerGameSettings.BasicGameInfo.ServerBuildNumber;
+            return buildNumber.HasValue ? $"{fallback} b{buildNumber.Value}" : fallback;
         }
 
         private void SessionStateChanged(ITorchSession session, TorchSessionState newstate)
@@ -116,12 +148,29 @@ namespace TorchPlugin
 
         public override void Dispose()
         {
+            affinity.Restore();
+
             if (initialized)
             {
                 Log.Debug("Disposing");
 
-                sessionManager.SessionStateChanged -= SessionStateChanged;
-                sessionManager = null;
+                try
+                {
+                    ForcedSleepService.Stop();
+                    PhysicsClusterSettings.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    Log.Critical(ex, "Dispose cleanup failed");
+                }
+
+                if (sessionManager != null)
+                {
+                    sessionManager.SessionStateChanged -= SessionStateChanged;
+                    sessionManager = null;
+                }
+
+                config?.Dispose();
 
                 Log.Debug("Disposed");
             }
@@ -150,7 +199,33 @@ namespace TorchPlugin
 
         private void CustomUpdate()
         {
+            if (Tick == 120)
+                affinity.Apply(config?.Data);
+
             PatchHelpers.PatchUpdates();
+            MyLcdSurfaceComponentPatch.Update();
+            MyWheelPatch.Update();
+            StuckGridsPatch.Update();
+            StuckInVoxelPatch.Update();
+            BuriedGridSweeper.Update();
+            ConnectedShipsPatch.Update();
+
+            if (Tick % 15 == 0 && !forcedSleepFailed)
+            {
+                try
+                {
+                    ForcedSleepService.Update(config?.Data);
+                }
+                catch (Exception e)
+                {
+                    forcedSleepFailed = true;
+                    Log.Error(e, "Supported-grid sleep failed and is off until restart");
+                    ForcedSleepService.Stop();
+                }
+            }
         }
     }
 }
+
+
+

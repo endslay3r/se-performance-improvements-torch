@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <PluginManifest xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <Name>PerformanceImprovements</Name>
+  <Name>PerformanceImprovementsTorch</Name>
   <Guid>3395734c-6926-4e90-8fb6-778a86c4eab6</Guid>
-  <Repository>PerformanceImprovements</Repository>
-  <Version>v1.11.21.0</Version>
+  <Repository>PerformanceImprovementsTorch</Repository>
+  <Version>v1.24.2.0</Version>
 </PluginManifest>
